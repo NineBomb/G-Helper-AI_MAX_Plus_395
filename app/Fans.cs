@@ -585,7 +585,7 @@ namespace GHelper
                        "  MP1   4C  FFD4    CPU CO -44" + Environment.NewLine +
                        "  MP1   14  1D4C0   SPL 120W" + Environment.NewLine +
                        "  MP1   19  64      Tctl 100" + Environment.NewLine +
-                       "  PSMU  AF  0       CPU CO read"
+                       "  PSMU  AF  0       CPU CO raw (per-core, arg0=core mask)"
             };
             layout.Controls.Add(_probeOut, 0, 3);
             layout.SetColumnSpan(_probeOut, 2);
@@ -594,8 +594,9 @@ namespace GHelper
             form.FormClosing += (s, e) => { e.Cancel = true; form.Hide(); };
             _probeForm = form;
 
-            // Same styling as buttonReadLimits. A plain Button here picked up the
-            // system theme and rendered with a bright outline instead.
+            // Mirrors panelAdvancedReadLimits: the button sits inside a padded
+            // wrapper rather than directly in panelPawnIO. Added straight to
+            // panelPawnIO it had no inset and rendered at the wrong size.
             var opener = new RButton
             {
                 Text = "SMU Probe (temporary)",
@@ -611,8 +612,18 @@ namespace GHelper
                 Size = new Size(490, 50)
             };
             opener.Click += (s, e) => { _probeForm!.Show(); _probeForm.BringToFront(); };
-            panelPawnIO.Controls.Add(opener);
-            panelPawnIO.Controls.SetChildIndex(opener, 0);
+
+            var wrapper = new Panel
+            {
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Padding = new Padding(15),
+                Name = "panelSmuProbe"
+            };
+            wrapper.Controls.Add(opener);
+
+            panelPawnIO.Controls.Add(wrapper);
+            panelPawnIO.Controls.SetChildIndex(wrapper, 0);
         }
 
         private void SendProbe()

@@ -628,9 +628,10 @@ namespace GHelper.Mode
                 if (lim.ApuSlow.HasValue) line += $" | APU {lim.ApuSlow.Value:F1}W";
                 line += $", Temp: {lim.TctlTemp:F0}°C";
 
-                // Curve Optimizer readback, both channels.
+                // Curve Optimizer readback. CPU side is raw: 0xAF is a per-core
+                // read and its value is not a step count.
                 if (smu.GetGpuCo(out int gpuCo)) line += $" | GPU CO {gpuCo}";
-                if (smu.GetCpuCo(out int cpuCo)) line += $" | CPU CO {cpuCo}";
+                if (smu.GetCpuCoRaw(out uint cpuRaw)) line += $" | CPU 0xAF raw {cpuRaw}";
 
                 Logger.WriteLine("Ryzen Limits: " + line);
                 return line;
