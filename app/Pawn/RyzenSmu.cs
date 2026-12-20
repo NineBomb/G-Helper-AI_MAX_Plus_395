@@ -220,14 +220,16 @@ namespace PawnIO
         }
 
         // Read back the all-core CPU Curve Optimizer margin.
-        // GetDldoPsmMargin is PSMU 0xE1 per ZenStates-Core; MP1 0x4C is the
-        // write side, so try MP1 first with the same read command as a fallback.
+        // All-core CPU Curve Optimizer readback.
+        // ZenStates-Core APUSettings1_Strix sets Rsmu GetDldoPsmMargin = 0xAF,
+        // so StrixHalo reads on PSMU. Phoenix uses 0xE1 on PSMU, kept as a
+        // fallback for other parts. There is no MP1 read command for this.
         public bool GetCpuCo(out int margin)
         {
             margin = 0;
             uint v;
-            if (SendRaw(0xE1, 0, false, out uint[] r1) == SmuStatus.OK) v = r1[0];
-            else if (SendRaw(0xAF, 0, true, out uint[] r2) == SmuStatus.OK) v = r2[0];
+            if (SendRaw(0xAF, 0, false, out uint[] r1) == SmuStatus.OK) v = r1[0];
+            else if (SendRaw(0xE1, 0, false, out uint[] r2) == SmuStatus.OK) v = r2[0];
             else return false;
             margin = v > 0x7FFFFFFF ? (int)(v - 0x100000000) : (int)v;
             return true;

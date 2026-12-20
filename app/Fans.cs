@@ -585,7 +585,7 @@ namespace GHelper
                        "  MP1   4C  FFD4    CPU CO -44" + Environment.NewLine +
                        "  MP1   14  1D4C0   SPL 120W" + Environment.NewLine +
                        "  MP1   19  64      Tctl 100" + Environment.NewLine +
-                       "  PSMU  E1  0       CPU CO read"
+                       "  PSMU  AF  0       CPU CO read"
             };
             layout.Controls.Add(_probeOut, 0, 3);
             layout.SetColumnSpan(_probeOut, 2);
