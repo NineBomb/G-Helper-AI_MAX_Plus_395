@@ -32,7 +32,7 @@ namespace PawnIO
         // Temperature ceiling raised from 96 to 99.
         public const int MinCPUUV    = -60;
         public const int MaxCPUUV    = 0;
-        public const int MinIGPUUV   = -30;
+        public const int MinIGPUUV   = -50;
         public const int MaxIGPUUV   = 0;
         public const int MinTemp     = 75;
         public const int DefaultTemp = 100;
@@ -45,7 +45,7 @@ namespace PawnIO
                Name.Contains("4800H")        ||
                Name.Contains("4600H");
 
-        public static bool IsSupportedUViGPU() => Name.Contains("6900H");
+        public static bool IsSupportedUViGPU() => Name.Contains("6900H") || Name.Contains("RYZEN AI MAX");
 
         private static (string Name, string Caption) Load()
         {

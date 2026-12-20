@@ -45,22 +45,15 @@ jobs:
       with:
         dotnet-version: '10.0.x'
 
-    - name: Publish ${{ matrix.variant }}
-      shell: pwsh
+    - name: Publish portable
+      if: matrix.variant == 'portable'
       run: |
-        # Use the explicit --self-contained / --no-self-contained switch rather
-        # than -p:SelfContained=... — the property form conflicts with
-        # --runtime and fails with NETSDK1151.
-        $scFlag = if ("${{ matrix.selfContained }}" -eq "true") { "--self-contained" } else { "--no-self-contained" }
-        Write-Output "self-contained flag: $scFlag"
-        dotnet publish app/GHelper.sln `
-          --configuration Release `
-          --runtime win-x64 `
-          $scFlag `
-          -p:PublishSingleFile=true `
-          -p:IncludeNativeLibrariesForSelfExtract=true `
-          -p:EnableCompressionInSingleFile=true `
-          -p:DebugType=embedded
+        dotnet publish app/GHelper.sln --configuration Release --runtime win-x64 -p:PublishSingleFile=true --no-self-contained
+
+    - name: Publish standalone
+      if: matrix.variant == 'standalone'
+      run: |
+        dotnet publish app/GHelper.sln --configuration Release --runtime win-x64 -p:PublishSingleFile=true --self-contained -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
 
     - name: Locate output
       id: locate

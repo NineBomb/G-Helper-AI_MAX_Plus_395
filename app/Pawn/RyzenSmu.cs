@@ -191,17 +191,48 @@ namespace PawnIO
 
         public SmuStatus SetCoGfx(int value)
         {
-            uint v = EncodeCurve(value);
+            // GPU Curve Optimizer on PSMU uses a different encoding than the MP1
+            // CPU one in EncodeCurve: offset the sign bit, then mask to 16 bits.
+            uint v = EncodeGpuMargin(value);
             return Family switch
             {
                 // RyzenAdj: _do_adjust(0x64) — MP1 only
-                CpuFamily.Renoir                                 => SendMp1(0x64, v),
+                CpuFamily.Renoir                        => SendMp1(0x64, EncodeCurve(value)),
                 // UXTU Socket_FT6_FP7_FP8: set-cogfx false 0xB7 — PSMU
-                // Covers Mobile (Phoenix, HawkPoint, Rembrandt…) and StrixHalo (Ryzen AI MAX)
-                CpuFamily.Mobile or CpuFamily.StrixHalo          => SendPsmu(0xB7, v),
+                CpuFamily.Mobile                         => SendPsmu(0xB7, v),
+                // StrixHalo (Ryzen AI MAX): 0xB7 returns PREREQ here; 0x1F works.
+                CpuFamily.StrixHalo                      => SendPsmu(0x1F, v),
                 // StrixPoint/KrackanPoint: no set-cogfx in UXTU or RyzenAdj
-                _                                                => SmuStatus.Failed,
+                _                                       => SmuStatus.Failed,
             };
+        }
+
+        // Read back the current GPU Curve Optimizer margin.
+        // Goes through SendRaw so the arg registers are read inside the mutex
+        // that MailboxRaw holds, rather than re-reading them after it releases.
+        public bool GetGpuCo(out int margin)
+        {
+            margin = 0;
+            if (SendRaw(0x20, 0, true, out uint[] response) != SmuStatus.OK) return false;
+            uint v = response[0];
+            margin = v > 0x7FFFFFFF ? (int)(v - 0x100000000) : (int)v;
+            return true;
+        }
+
+        // Debug helper: send an arbitrary command on a chosen mailbox.
+        // psmu=false selects MP1. Response args are returned raw.
+        public SmuStatus SendRaw(uint cmd, uint arg, bool psmu, out uint[] response)
+        {
+            response = new uint[6];
+            if (psmu)
+            {
+                GetPsmuAddrs(out uint c, out uint r, out uint a);
+                if (c == 0) return SmuStatus.Failed;
+                return MailboxRaw(c, r, a, cmd, new[] { arg }, out response);
+            }
+            GetMp1Addrs(out uint c2, out uint r2, out uint a2);
+            if (c2 == 0) return SmuStatus.Failed;
+            return MailboxRaw(c2, r2, a2, cmd, new[] { arg }, out response);
         }
 
         public SmuStatus SetThm(int celsius)
@@ -375,6 +406,14 @@ namespace PawnIO
         };
 
         private static uint EncodeCurve(int steps) => (uint)(0x100000 - (uint)(-steps));
+
+        // PSMU GPU margin encoding (MakePsmMarginArg in ZenStates-Core).
+        // -20 -> 0xFFEC, -26 -> 0xFFE6, 0 -> 0x0000. Not the same as EncodeCurve.
+        private static uint EncodeGpuMargin(int margin)
+        {
+            uint offset = margin < 0 ? 0x100000u : 0u;
+            return (uint)((offset + margin) & 0xFFFF);
+        }
 
         private SmuStatus SetStapm(int watts)
         {

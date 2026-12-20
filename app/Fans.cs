@@ -500,6 +500,76 @@ namespace GHelper
             labelUViGPU.Text = trackUViGPU.Value.ToString();
 
             labelTemp.Text = (trackTemp.Value < CpuInfo.DefaultTemp) ? TempHelper.FormatTemp(trackTemp.Value) : "Default";
+
+            BuildSmuProbe();
+        }
+
+        // ---- TEMPORARY SMU probe panel (remove once MP1 addressing is settled) ----
+        private bool _probeBuilt;
+        private TextBox? _probeCmd;
+        private TextBox? _probeArg;
+        private CheckBox? _probeMp1;
+        private Label? _probeOut;
+
+        private void BuildSmuProbe()
+        {
+            if (_probeBuilt || !panelPawnIO.Visible) return;
+            _probeBuilt = true;
+
+            var panel = new Panel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(6),
+                Name = "panelSmuProbe"
+            };
+
+            var row1 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = false };
+            row1.Controls.Add(new Label { Text = "cmd 0x", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+            _probeCmd = new TextBox { Width = 60, Text = "4C" };
+            row1.Controls.Add(_probeCmd);
+            row1.Controls.Add(new Label { Text = "arg 0x", AutoSize = true, Padding = new Padding(8, 6, 0, 0) });
+            _probeArg = new TextBox { Width = 110, Text = "0" };
+            row1.Controls.Add(_probeArg);
+            _probeMp1 = new CheckBox { Text = "MP1 (off = PSMU)", AutoSize = true, Checked = true, Padding = new Padding(8, 4, 0, 0) };
+            row1.Controls.Add(_probeMp1);
+
+            var send = new Button { Text = "Send", AutoSize = true };
+            send.Click += (s, e) => SendProbe();
+            row1.Controls.Add(send);
+
+            var read = new Button { Text = "Read GPU CO", AutoSize = true };
+            read.Click += (s, e) => _probeOut!.Text = ModeControl.ReadGpuCo();
+            row1.Controls.Add(read);
+
+            _probeOut = new Label
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                MaximumSize = new Size(500, 0),
+                Font = new Font("Consolas", 8F),
+                Text = "SMU probe ready. Results also go to the log."
+            };
+
+            panel.Controls.Add(_probeOut);
+            panel.Controls.Add(row1);
+            panelPawnIO.Controls.Add(panel);
+            panelPawnIO.Controls.SetChildIndex(panel, 0);
+        }
+
+        private void SendProbe()
+        {
+            try
+            {
+                uint cmd = Convert.ToUInt32(_probeCmd!.Text.Trim().Replace("0x", ""), 16);
+                uint arg = Convert.ToUInt32(_probeArg!.Text.Trim().Replace("0x", ""), 16);
+                _probeOut!.Text = ModeControl.SendRawSmu(cmd, arg, _probeMp1!.Checked);
+            }
+            catch (Exception ex)
+            {
+                _probeOut!.Text = "bad input: " + ex.Message;
+            }
         }
 
         private void AdvancedScroll()

@@ -41,6 +41,35 @@ namespace GHelper.Mode
             }
         }
 
+        // Debug: send a raw SMU command. psmu=false uses MP1.
+        public static string SendRawSmu(uint cmd, uint arg, bool psmu)
+        {
+            var smu = GetSmu();
+            if (smu == null) return "SMU not available";
+            try
+            {
+                SmuStatus st = smu.SendRaw(cmd, arg, psmu, out uint[] rsp);
+                string args = string.Join(" ", rsp.Select(x => $"0x{x:X8}"));
+                string msg = $"{(psmu ? "PSMU" : "MP1")} cmd=0x{cmd:X2} arg=0x{arg:X8} -> {st} | {args}";
+                Logger.WriteLine(msg);
+                return msg;
+            }
+            catch (Exception ex)
+            {
+                string msg = $"SendRaw failed: {ex.Message}";
+                Logger.WriteLine(msg);
+                return msg;
+            }
+        }
+
+        // Debug: read back the current GPU Curve Optimizer margin.
+        public static string ReadGpuCo()
+        {
+            var smu = GetSmu();
+            if (smu == null) return "SMU not available";
+            return smu.GetGpuCo(out int m) ? $"GPU CO = {m}" : "read failed";
+        }
+
         public static bool IsPawnAvailable()  => GetSmu() != null;
         public static bool IsPawnInstalled()   => RyzenSmuService.IsPawnInstalled();
 
