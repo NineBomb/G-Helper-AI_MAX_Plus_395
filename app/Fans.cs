@@ -1186,13 +1186,28 @@ namespace GHelper
             {
                 Location = new Point(6, 48),
                 Margin = new Padding(4, 2, 4, 2),
-                Maximum = AsusACPI.MaxTotal,
-                Minimum = AsusACPI.MinTotal,
                 Size = new Size(508, 90),
                 TabIndex = 11,
                 TickFrequency = 5,
                 TickStyle = TickStyle.TopLeft
             };
+
+            // TrackBar needs BeginInit/EndInit around its range setup, the same
+            // way the designer does it. Without it the channel paints at the
+            // default 0..10 range and the thumb lands in the wrong place.
+            panel.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)_trackApu).BeginInit();
+
+            _trackApu.Maximum = AsusACPI.MaxTotal;
+            _trackApu.Minimum = AsusACPI.MinTotal;
+
+            panel.Controls.Add(_labelApu);
+            panel.Controls.Add(labelLeft);
+            panel.Controls.Add(_trackApu);
+
+            ((System.ComponentModel.ISupportInitialize)_trackApu).EndInit();
+            panel.ResumeLayout(false);
+
             _trackApu.AccessibleName = labelLeft.Text;
             _trackApu.Scroll += TrackApu_Scroll;
             _trackApu.MouseUp += TrackPower_MouseUp;
@@ -1202,12 +1217,13 @@ namespace GHelper
             _trackApu.Value = saved;
             _labelApu.Text = saved + "W";
 
-            panel.Controls.Add(_labelApu);
-            panel.Controls.Add(labelLeft);
-            panel.Controls.Add(_trackApu);
-
             panelPower.Controls.Add(panel);
-            panelPower.Controls.SetChildIndex(panel, panelPower.Controls.IndexOf(panelFast));
+            // Dock.Top stacks in reverse order of the child index, so to sit
+            // directly under fPPT the new panel takes fPPT's index and fPPT
+            // moves up by one.
+            int fastIndex = panelPower.Controls.IndexOf(panelFast);
+            panelPower.Controls.SetChildIndex(panel, fastIndex);
+            panelPower.Controls.SetChildIndex(panelFast, fastIndex + 1);
         }
 
         private void TrackApu_Scroll(object? sender, EventArgs e)

@@ -338,7 +338,6 @@ namespace GHelper.Mode
             int limit_total = AppConfig.GetMode("limit_total");
             int limit_slow = AppConfig.GetMode("limit_slow", limit_total);
             int limit_fast = AppConfig.GetMode("limit_fast", limit_slow);
-            int limit_apu = AppConfig.GetMode("limit_apu");
 
             if (limit_total > AsusACPI.MaxTotal) return;
             if (limit_total < AsusACPI.MinTotal) return;
@@ -346,12 +345,6 @@ namespace GHelper.Mode
             smu.SetAllLimits(limit_total, limit_fast, limit_slow,
                 out SmuStatus stapm, out SmuStatus fast, out SmuStatus slow);
             if (init) Logger.WriteLine($"STAPM: {limit_total}W {stapm} | SLOW: {limit_slow}W {slow} | FAST: {limit_fast}W {fast}");
-
-            if (limit_apu > 0)
-            {
-                SmuStatus apu = smu.SetApuSlow(limit_apu);
-                if (init) Logger.WriteLine($"APU: {limit_apu}W {apu}");
-            }
         }
 
         public void SetPower(bool launchAsAdmin = false)
@@ -409,8 +402,26 @@ namespace GHelper.Mode
                 Program.acpi.DeviceSet(AsusACPI.PPT_APUC1, limit_fast, "PowerLimit C1");
             }
 
+            SetApuPower();
+
             SetModeLabel();
 
+        }
+
+        // APU slow PPT over SMU MP1 0x23. Kept out of SetRyzenPower because that
+        // only runs when the ACPI PPT_APUA0 path is unavailable; on GZ302EA the
+        // ACPI path is present, so SPL/sPPT go through ACPI and never reach it.
+        public void SetApuPower()
+        {
+            int limit_apu = AppConfig.GetMode("limit_apu");
+            if (limit_apu <= 0) return;
+            if (limit_apu > AsusACPI.MaxTotal || limit_apu < AsusACPI.MinTotal) return;
+
+            var smu = GetSmu();
+            if (smu == null) return;
+
+            SmuStatus apu = smu.SetApuSlow(limit_apu);
+            Logger.WriteLine($"APU: {limit_apu}W {apu}");
         }
 
         public void SetCrossPower()
