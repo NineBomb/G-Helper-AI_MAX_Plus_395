@@ -202,7 +202,8 @@ public class AsusACPI
     public static int MaxCrossLoad = 40;
 
     public const int MinCPUTemp = 75;
-    public static int MaxCPUTemp = 97;
+    // GZ302EA custom build: ACPI temperature ceiling raised from 97 to 99.
+    public static int MaxCPUTemp = 99;
 
     public const int PCoreMin = 4;
     public const int ECoreMin = 0;
@@ -363,14 +364,13 @@ public class AsusACPI
             MaxGPUBoost = 15;
         }
 
-        if (AppConfig.IsCPULight())
+        // GZ302EA (Ryzen AI MAX+ 395) custom build: power limits fully unlocked.
+        // Stock firmware caps this model at 90W (IsCPULight) / 93W (IsZ1325).
+        // SPL (PPT_APUA3), sPPT (PPT_APUA0) and fPPT (PPT_APUC1) all share MaxTotal.
+        if (AppConfig.IsCPULight() || AppConfig.IsZ1325())
         {
-            MaxTotal = 90;
-        }
-
-        if (AppConfig.IsZ1325())
-        {
-            MaxTotal = 93;
+            MaxTotal = 150;
+            MaxCPU = 150;
         }
 
         if (AppConfig.IsOnlyAIMAX())

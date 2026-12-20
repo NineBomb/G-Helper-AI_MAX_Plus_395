@@ -27,13 +27,15 @@ namespace PawnIO
         public static string Caption => _data.Value.Caption;
 
         // CPU undervolting / temperature limits.
-        // Defaults match the original RyzenControl values; can be overridden via AppConfig.
-        public static int MinCPUUV   => AppConfig.Get("min_uv",      -40);
-        public static int MaxCPUUV   => AppConfig.Get("max_uv",        0);
-        public static int MinIGPUUV  => AppConfig.Get("min_igpu_uv", -30);
-        public static int MaxIGPUUV  => AppConfig.Get("max_igpu_uv",   0);
-        public static int MinTemp    => AppConfig.Get("min_temp",     75);
-        public static int DefaultTemp=> AppConfig.Get("max_temp",     96);
+        // GZ302EA (Ryzen AI MAX+ 395) custom build: limits fully unlocked.
+        // CPU Curve Optimizer floor lowered from -40 to -60.
+        // Temperature ceiling raised from 96 to 99.
+        public const int MinCPUUV    = -60;
+        public const int MaxCPUUV    = 0;
+        public const int MinIGPUUV   = -30;
+        public const int MaxIGPUUV   = 0;
+        public const int MinTemp     = 75;
+        public const int DefaultTemp = 99;
 
         public static bool IsSupportedUV()
             => Name.Contains("RYZEN AI MAX") ||
