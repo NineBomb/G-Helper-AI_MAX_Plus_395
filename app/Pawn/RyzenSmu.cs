@@ -219,6 +219,34 @@ namespace PawnIO
             return true;
         }
 
+        // Read back the all-core CPU Curve Optimizer margin.
+        // GetDldoPsmMargin is PSMU 0xE1 per ZenStates-Core; MP1 0x4C is the
+        // write side, so try MP1 first with the same read command as a fallback.
+        public bool GetCpuCo(out int margin)
+        {
+            margin = 0;
+            uint v;
+            if (SendRaw(0xE1, 0, true, out uint[] r1) == SmuStatus.OK) v = r1[0];
+            else if (SendRaw(0xAF, 0, false, out uint[] r2) == SmuStatus.OK) v = r2[0];
+            else return false;
+            margin = v > 0x7FFFFFFF ? (int)(v - 0x100000000) : (int)v;
+            return true;
+        }
+
+        // APU slow PPT. RyzenAdj uses MP1 0x23 on StrixHalo (0x21 on Renoir).
+        // Value is milliwatts, same as SetStapm/SetFast/SetSlow.
+        public SmuStatus SetApuSlow(int watts)
+        {
+            uint mw = (uint)watts * 1000;
+            return Family switch
+            {
+                CpuFamily.Renoir                         => SendMp1(0x21, mw),
+                CpuFamily.Mobile or CpuFamily.StrixPoint
+                or CpuFamily.StrixHalo                   => SendMp1(0x23, mw),
+                _                                        => SmuStatus.Failed,
+            };
+        }
+
         // Debug helper: send an arbitrary command on a chosen mailbox.
         // psmu=false selects MP1. Response args are returned raw.
         public SmuStatus SendRaw(uint cmd, uint arg, bool psmu, out uint[] response)

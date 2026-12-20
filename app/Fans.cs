@@ -504,58 +504,99 @@ namespace GHelper
             BuildSmuProbe();
         }
 
-        // ---- TEMPORARY SMU probe panel (remove once MP1 addressing is settled) ----
+        // ---- TEMPORARY SMU probe (remove once MP1 addressing is settled) ----
+        // A separate window rather than a docked panel: panelPawnIO is AutoSize
+        // and a row of controls inside it got clipped off-screen.
         private bool _probeBuilt;
+        private Form? _probeForm;
         private TextBox? _probeCmd;
         private TextBox? _probeArg;
         private CheckBox? _probeMp1;
-        private Label? _probeOut;
+        private TextBox? _probeOut;
 
         private void BuildSmuProbe()
         {
             if (_probeBuilt || !panelPawnIO.Visible) return;
             _probeBuilt = true;
 
-            var panel = new Panel
+            var form = new Form
             {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(6),
-                Name = "panelSmuProbe"
+                Text = "SMU Probe (temporary)",
+                Size = new Size(560, 400),
+                StartPosition = FormStartPosition.CenterScreen,
+                FormBorderStyle = FormBorderStyle.Sizable,
+                MinimizeBox = false,
+                TopMost = true
             };
 
-            var row1 = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Top, WrapContents = false };
-            row1.Controls.Add(new Label { Text = "cmd 0x", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
-            _probeCmd = new TextBox { Width = 60, Text = "4C" };
-            row1.Controls.Add(_probeCmd);
-            row1.Controls.Add(new Label { Text = "arg 0x", AutoSize = true, Padding = new Padding(8, 6, 0, 0) });
-            _probeArg = new TextBox { Width = 110, Text = "0" };
-            row1.Controls.Add(_probeArg);
-            _probeMp1 = new CheckBox { Text = "MP1 (off = PSMU)", AutoSize = true, Checked = true, Padding = new Padding(8, 4, 0, 0) };
-            row1.Controls.Add(_probeMp1);
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 2,
+                RowCount = 4,
+                Padding = new Padding(10)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
+            layout.Controls.Add(new Label { Text = "cmd (hex)", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+            _probeCmd = new TextBox { Text = "4C", Dock = DockStyle.Fill };
+            layout.Controls.Add(_probeCmd, 1, 0);
+
+            layout.Controls.Add(new Label { Text = "arg (hex)", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
+            _probeArg = new TextBox { Text = "0", Dock = DockStyle.Fill };
+            layout.Controls.Add(_probeArg, 1, 1);
+
+            var btns = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            _probeMp1 = new CheckBox { Text = "MP1 (unchecked = PSMU)", Checked = true, AutoSize = true };
+            btns.Controls.Add(_probeMp1);
             var send = new Button { Text = "Send", AutoSize = true };
             send.Click += (s, e) => SendProbe();
-            row1.Controls.Add(send);
+            btns.Controls.Add(send);
+            var readGpu = new Button { Text = "Read GPU CO", AutoSize = true };
+            readGpu.Click += (s, e) => _probeOut!.Text = ModeControl.ReadGpuCo();
+            btns.Controls.Add(readGpu);
+            var readLim = new Button { Text = "Read limits", AutoSize = true };
+            readLim.Click += (s, e) => _probeOut!.Text = modeControl.ReadRyzenLimits();
+            btns.Controls.Add(readLim);
+            layout.Controls.Add(btns, 0, 2);
+            layout.SetColumnSpan(btns, 2);
 
-            var read = new Button { Text = "Read GPU CO", AutoSize = true };
-            read.Click += (s, e) => _probeOut!.Text = ModeControl.ReadGpuCo();
-            row1.Controls.Add(read);
-
-            _probeOut = new Label
+            _probeOut = new TextBox
             {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                MaximumSize = new Size(500, 0),
-                Font = new Font("Consolas", 8F),
-                Text = "SMU probe ready. Results also go to the log."
+                Dock = DockStyle.Fill,
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                Font = new Font("Consolas", 9F),
+                BackColor = SystemColors.Window,
+                Text = "Examples:" + Environment.NewLine +
+                       "  4C  0        MP1 CPU CO read" + Environment.NewLine +
+                       "  23  7530     MP1 APU slow 30000mW (30W)" + Environment.NewLine +
+                       "  1F  FFEC     PSMU GPU CO -20" + Environment.NewLine +
+                       "  20  0        PSMU GPU CO read"
             };
+            layout.Controls.Add(_probeOut, 0, 3);
+            layout.SetColumnSpan(_probeOut, 2);
 
-            panel.Controls.Add(_probeOut);
-            panel.Controls.Add(row1);
-            panelPawnIO.Controls.Add(panel);
-            panelPawnIO.Controls.SetChildIndex(panel, 0);
+            form.Controls.Add(layout);
+            form.FormClosing += (s, e) => { e.Cancel = true; form.Hide(); };
+            _probeForm = form;
+
+            var opener = new Button
+            {
+                Text = "SMU Probe",
+                AutoSize = true,
+                Dock = DockStyle.Top,
+                Margin = new Padding(15, 4, 15, 4)
+            };
+            opener.Click += (s, e) => { _probeForm!.Show(); _probeForm.BringToFront(); };
+            panelPawnIO.Controls.Add(opener);
+            panelPawnIO.Controls.SetChildIndex(opener, 0);
         }
 
         private void SendProbe()
