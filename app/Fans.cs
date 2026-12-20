@@ -1149,81 +1149,79 @@ namespace GHelper
             if (_apuBuilt) return;
             _apuBuilt = true;
 
-            var panel = new Panel
-            {
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Dock = DockStyle.Top,
-                Margin = new Padding(4),
-                MaximumSize = new Size(0, 124),
-                Name = "panelApu",
-                Size = new Size(520, 124),
-                TabIndex = 7
-            };
+            // Mirrors the designer's sequence for panelFast exactly:
+            //   1. create the controls
+            //   2. SuspendLayout / BeginInit
+            //   3. add to the parent container
+            //   4. set every property
+            //   5. ResumeLayout(false) + PerformLayout() + EndInit
+            // Adding to the parent before setting properties is what makes the
+            // docked layout resolve the same way the generated code does.
+            var panel = new Panel();
+            _labelApu = new Label();
+            var labelLeft = new Label();
+            _trackApu = new RTrackBar();
 
-            _labelApu = new Label
-            {
-                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-                Location = new Point(396, 8),
-                Margin = new Padding(4, 0, 4, 0),
-                Size = new Size(114, 32),
-                TabIndex = 13,
-                Text = "APU PPT",
-                TextAlign = ContentAlignment.TopRight
-            };
-
-            var labelLeft = new Label
-            {
-                AutoSize = true,
-                Location = new Point(10, 8),
-                Margin = new Padding(4, 0, 4, 0),
-                Size = new Size(65, 32),
-                TabIndex = 12,
-                Text = "APU slow"
-            };
-
-            _trackApu = new RTrackBar
-            {
-                Location = new Point(6, 48),
-                Margin = new Padding(4, 2, 4, 2),
-                Size = new Size(508, 90),
-                TabIndex = 11,
-                TickFrequency = 5,
-                TickStyle = TickStyle.TopLeft
-            };
-
-            // TrackBar needs BeginInit/EndInit around its range setup, the same
-            // way the designer does it. Without it the channel paints at the
-            // default 0..10 range and the thumb lands in the wrong place.
             panel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)_trackApu).BeginInit();
 
-            _trackApu.Maximum = AsusACPI.MaxTotal;
-            _trackApu.Minimum = AsusACPI.MinTotal;
+            // Dock.Top stacks in reverse child-index order, so taking panelFast's
+            // index puts this panel directly above it.
+            panelPower.Controls.Add(panel);
+            panelPower.Controls.SetChildIndex(panel, panelPower.Controls.IndexOf(panelFast));
 
             panel.Controls.Add(_labelApu);
             panel.Controls.Add(labelLeft);
             panel.Controls.Add(_trackApu);
 
-            ((System.ComponentModel.ISupportInitialize)_trackApu).EndInit();
-            panel.ResumeLayout(false);
+            panel.AutoSize = true;
+            panel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            panel.Dock = DockStyle.Top;
+            panel.Margin = new Padding(4);
+            panel.MaximumSize = new Size(0, 124);
+            panel.Name = "panelApu";
+            panel.Size = new Size(520, 124);
+            panel.TabIndex = 7;
 
-            _trackApu.AccessibleName = labelLeft.Text;
-            _trackApu.Scroll += TrackApu_Scroll;
-            _trackApu.MouseUp += TrackPower_MouseUp;
-            _trackApu.KeyUp += TrackPower_KeyUp;
+            _labelApu.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            _labelApu.Location = new Point(396, 8);
+            _labelApu.Margin = new Padding(4, 0, 4, 0);
+            _labelApu.Name = "labelApu";
+            _labelApu.Size = new Size(114, 32);
+            _labelApu.TabIndex = 13;
+            _labelApu.Text = "APU PPT";
+            _labelApu.TextAlign = ContentAlignment.TopRight;
+
+            labelLeft.AutoSize = true;
+            labelLeft.Location = new Point(10, 8);
+            labelLeft.Margin = new Padding(4, 0, 4, 0);
+            labelLeft.Name = "labelLeftApu";
+            labelLeft.Size = new Size(65, 32);
+            labelLeft.TabIndex = 12;
+            labelLeft.Text = "APU slow";
+
+            _trackApu.Location = new Point(6, 48);
+            _trackApu.Margin = new Padding(4, 2, 4, 2);
+            _trackApu.Maximum = AsusACPI.MaxTotal;
+            _trackApu.Minimum = AsusACPI.MinTotal;
+            _trackApu.Name = "trackApu";
+            _trackApu.Size = new Size(508, 90);
+            _trackApu.TabIndex = 11;
+            _trackApu.TickFrequency = 5;
+            _trackApu.TickStyle = TickStyle.TopLeft;
 
             int saved = Math.Clamp(AppConfig.GetMode("limit_apu", 70), AsusACPI.MinTotal, AsusACPI.MaxTotal);
             _trackApu.Value = saved;
             _labelApu.Text = saved + "W";
 
-            panelPower.Controls.Add(panel);
-            // Dock.Top stacks in reverse order of the child index, so to sit
-            // directly under fPPT the new panel takes fPPT's index and fPPT
-            // moves up by one.
-            int fastIndex = panelPower.Controls.IndexOf(panelFast);
-            panelPower.Controls.SetChildIndex(panel, fastIndex);
-            panelPower.Controls.SetChildIndex(panelFast, fastIndex + 1);
+            panel.ResumeLayout(false);
+            panel.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)_trackApu).EndInit();
+
+            _trackApu.AccessibleName = labelLeft.Text;
+            _trackApu.Scroll += TrackApu_Scroll;
+            _trackApu.MouseUp += TrackPower_MouseUp;
+            _trackApu.KeyUp += TrackPower_KeyUp;
         }
 
         private void TrackApu_Scroll(object? sender, EventArgs e)
