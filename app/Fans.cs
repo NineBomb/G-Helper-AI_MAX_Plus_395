@@ -1149,14 +1149,10 @@ namespace GHelper
             if (_apuBuilt) return;
             _apuBuilt = true;
 
-            // Mirrors the designer's sequence for panelFast exactly:
-            //   1. create the controls
-            //   2. SuspendLayout / BeginInit
-            //   3. add to the parent container
-            //   4. set every property
-            //   5. ResumeLayout(false) + PerformLayout() + EndInit
-            // Adding to the parent before setting properties is what makes the
-            // docked layout resolve the same way the generated code does.
+            // Every dimension comes off panelFast's controls, which AutoScale
+            // already processed. Writing the designer's literals here produced a
+            // panel twice the size of its neighbours, because controls created
+            // from code never go through AutoScale themselves.
             var panel = new Panel();
             _labelApu = new Label();
             var labelLeft = new Label();
@@ -1174,41 +1170,41 @@ namespace GHelper
             panel.Controls.Add(labelLeft);
             panel.Controls.Add(_trackApu);
 
-            panel.AutoSize = true;
-            panel.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            panel.Dock = DockStyle.Top;
-            panel.Margin = new Padding(4);
-            panel.MaximumSize = new Size(0, 124);
+            panel.AutoSize = panelFast.AutoSize;
+            panel.AutoSizeMode = panelFast.AutoSizeMode;
+            panel.Dock = panelFast.Dock;
+            panel.Margin = panelFast.Margin;
+            panel.MaximumSize = panelFast.MaximumSize;
             panel.Name = "panelApu";
-            panel.Size = new Size(520, 124);
-            panel.TabIndex = 7;
+            panel.Size = panelFast.Size;
+            panel.TabIndex = panelFast.TabIndex;
 
-            _labelApu.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            _labelApu.Location = new Point(396, 8);
-            _labelApu.Margin = new Padding(4, 0, 4, 0);
+            _labelApu.Font = labelFast.Font;
+            _labelApu.Location = labelFast.Location;
+            _labelApu.Margin = labelFast.Margin;
             _labelApu.Name = "labelApu";
-            _labelApu.Size = new Size(114, 32);
-            _labelApu.TabIndex = 13;
+            _labelApu.Size = labelFast.Size;
+            _labelApu.TabIndex = labelFast.TabIndex;
             _labelApu.Text = "APU PPT";
-            _labelApu.TextAlign = ContentAlignment.TopRight;
+            _labelApu.TextAlign = labelFast.TextAlign;
 
-            labelLeft.AutoSize = true;
-            labelLeft.Location = new Point(10, 8);
-            labelLeft.Margin = new Padding(4, 0, 4, 0);
+            labelLeft.AutoSize = labelLeftFast.AutoSize;
+            labelLeft.Location = labelLeftFast.Location;
+            labelLeft.Margin = labelLeftFast.Margin;
             labelLeft.Name = "labelLeftApu";
-            labelLeft.Size = new Size(65, 32);
-            labelLeft.TabIndex = 12;
+            labelLeft.Size = labelLeftFast.Size;
+            labelLeft.TabIndex = labelLeftFast.TabIndex;
             labelLeft.Text = "APU slow";
 
-            _trackApu.Location = new Point(6, 48);
-            _trackApu.Margin = new Padding(4, 2, 4, 2);
+            _trackApu.Location = trackFast.Location;
+            _trackApu.Margin = trackFast.Margin;
+            _trackApu.Name = "trackApu";
+            _trackApu.Size = trackFast.Size;
+            _trackApu.TabIndex = trackFast.TabIndex;
+            _trackApu.TickFrequency = trackFast.TickFrequency;
+            _trackApu.TickStyle = trackFast.TickStyle;
             _trackApu.Maximum = AsusACPI.MaxTotal;
             _trackApu.Minimum = AsusACPI.MinTotal;
-            _trackApu.Name = "trackApu";
-            _trackApu.Size = new Size(508, 90);
-            _trackApu.TabIndex = 11;
-            _trackApu.TickFrequency = 5;
-            _trackApu.TickStyle = TickStyle.TopLeft;
 
             int saved = Math.Clamp(AppConfig.GetMode("limit_apu", 70), AsusACPI.MinTotal, AsusACPI.MaxTotal);
             _trackApu.Value = saved;
