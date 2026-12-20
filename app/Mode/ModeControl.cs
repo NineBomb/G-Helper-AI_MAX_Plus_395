@@ -41,16 +41,16 @@ namespace GHelper.Mode
             }
         }
 
-        // Debug: send a raw SMU command. psmu=false uses MP1.
-        public static string SendRawSmu(uint cmd, uint arg, bool psmu)
+        // Debug: send a raw SMU command. useMp1=true uses MP1, false uses PSMU.
+        public static string SendRawSmu(uint cmd, uint arg, bool useMp1)
         {
             var smu = GetSmu();
             if (smu == null) return "SMU not available";
             try
             {
-                SmuStatus st = smu.SendRaw(cmd, arg, psmu, out uint[] rsp);
+                SmuStatus st = smu.SendRaw(cmd, arg, useMp1, out uint[] rsp);
                 string args = string.Join(" ", rsp.Select(x => $"0x{x:X8}"));
-                string msg = $"{(psmu ? "PSMU" : "MP1")} cmd=0x{cmd:X2} arg=0x{arg:X8} -> {st} | {args}";
+                string msg = $"{(useMp1 ? "MP1" : "PSMU")} cmd=0x{cmd:X2} arg=0x{arg:X8} -> {st} | {args}";
                 Logger.WriteLine(msg);
                 return msg;
             }

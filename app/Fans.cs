@@ -574,11 +574,18 @@ namespace GHelper
                 ScrollBars = ScrollBars.Vertical,
                 Font = new Font("Consolas", 9F),
                 BackColor = SystemColors.Window,
-                Text = "Examples:" + Environment.NewLine +
-                       "  4C  0        MP1 CPU CO read" + Environment.NewLine +
-                       "  23  7530     MP1 APU slow 30000mW (30W)" + Environment.NewLine +
-                       "  1F  FFEC     PSMU GPU CO -20" + Environment.NewLine +
-                       "  20  0        PSMU GPU CO read"
+                Text = "Tick the box for MP1, untick for PSMU." + Environment.NewLine +
+                       Environment.NewLine +
+                       "Verified on GZ302EA:" + Environment.NewLine +
+                       "  PSMU  1F  FFEC    GPU CO -20   -> OK" + Environment.NewLine +
+                       "  PSMU  20  0       GPU CO read  -> OK" + Environment.NewLine +
+                       "  MP1   23  7530    APU slow 30W -> OK" + Environment.NewLine +
+                       Environment.NewLine +
+                       "To try:" + Environment.NewLine +
+                       "  MP1   4C  FFD4    CPU CO -44" + Environment.NewLine +
+                       "  MP1   14  1D4C0   SPL 120W" + Environment.NewLine +
+                       "  MP1   19  64      Tctl 100" + Environment.NewLine +
+                       "  PSMU  E1  0       CPU CO read"
             };
             layout.Controls.Add(_probeOut, 0, 3);
             layout.SetColumnSpan(_probeOut, 2);
@@ -587,12 +594,21 @@ namespace GHelper
             form.FormClosing += (s, e) => { e.Cancel = true; form.Hide(); };
             _probeForm = form;
 
-            var opener = new Button
+            // Same styling as buttonReadLimits. A plain Button here picked up the
+            // system theme and rendered with a bright outline instead.
+            var opener = new RButton
             {
-                Text = "SMU Probe",
-                AutoSize = true,
+                Text = "SMU Probe (temporary)",
                 Dock = DockStyle.Top,
-                Margin = new Padding(15, 4, 15, 4)
+                Activated = false,
+                Secondary = true,
+                BorderColor = Color.Transparent,
+                BorderRadius = 2,
+                BackColor = SystemColors.ControlLight,
+                FlatStyle = FlatStyle.Flat,
+                UseVisualStyleBackColor = false,
+                Margin = new Padding(4, 2, 15, 15),
+                Size = new Size(490, 50)
             };
             opener.Click += (s, e) => { _probeForm!.Show(); _probeForm.BringToFront(); };
             panelPawnIO.Controls.Add(opener);

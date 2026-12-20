@@ -213,7 +213,7 @@ namespace PawnIO
         public bool GetGpuCo(out int margin)
         {
             margin = 0;
-            if (SendRaw(0x20, 0, true, out uint[] response) != SmuStatus.OK) return false;
+            if (SendRaw(0x20, 0, false, out uint[] response) != SmuStatus.OK) return false;
             uint v = response[0];
             margin = v > 0x7FFFFFFF ? (int)(v - 0x100000000) : (int)v;
             return true;
@@ -226,8 +226,8 @@ namespace PawnIO
         {
             margin = 0;
             uint v;
-            if (SendRaw(0xE1, 0, true, out uint[] r1) == SmuStatus.OK) v = r1[0];
-            else if (SendRaw(0xAF, 0, false, out uint[] r2) == SmuStatus.OK) v = r2[0];
+            if (SendRaw(0xE1, 0, false, out uint[] r1) == SmuStatus.OK) v = r1[0];
+            else if (SendRaw(0xAF, 0, true, out uint[] r2) == SmuStatus.OK) v = r2[0];
             else return false;
             margin = v > 0x7FFFFFFF ? (int)(v - 0x100000000) : (int)v;
             return true;
@@ -248,17 +248,17 @@ namespace PawnIO
         }
 
         // Debug helper: send an arbitrary command on a chosen mailbox.
-        // psmu=false selects MP1. Response args are returned raw.
-        public SmuStatus SendRaw(uint cmd, uint arg, bool psmu, out uint[] response)
+        // useMp1=true selects MP1, false selects PSMU. Response args returned raw.
+        public SmuStatus SendRaw(uint cmd, uint arg, bool useMp1, out uint[] response)
         {
             response = new uint[6];
-            if (psmu)
+            if (useMp1)
             {
-                GetPsmuAddrs(out uint c, out uint r, out uint a);
+                GetMp1Addrs(out uint c, out uint r, out uint a);
                 if (c == 0) return SmuStatus.Failed;
                 return MailboxRaw(c, r, a, cmd, new[] { arg }, out response);
             }
-            GetMp1Addrs(out uint c2, out uint r2, out uint a2);
+            GetPsmuAddrs(out uint c2, out uint r2, out uint a2);
             if (c2 == 0) return SmuStatus.Failed;
             return MailboxRaw(c2, r2, a2, cmd, new[] { arg }, out response);
         }
