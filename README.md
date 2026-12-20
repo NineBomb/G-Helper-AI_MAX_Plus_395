@@ -23,6 +23,8 @@ G-Helper 是一款轻量级的华硕笔记本控制工具，替代 Armoury Crate
 | GPU | AMD Radeon 8060S (gfx1151 / Strix Halo) |
 | 系统 | Windows 11 |
 | 驱动 | AMD Adrenalin 26.7.1 |
+| SMU | v2660.2.0 |
+| PawnIO | 2.2.0 |
 
 ---
 
@@ -73,6 +75,23 @@ G-Helper 是一款轻量级的华硕笔记本控制工具，替代 Armoury Crate
 
 GZ302EA 在原代码里同时命中 `IsCPULight()`（90W）和 `IsZ1325()`（93W）两个分支，最终被压到 93W。本分支合并为一个分支并直接给到 150W。
 
+### APU 功耗墙（新增）
+
+原项目只能**读** APU slow limit（PM table `floats[6]`），没有写入接口。本分支补上了 setter。
+
+| 项 | 说明 |
+|---|---|
+| 命令 | MP1 `0x23`（StrixHalo）/ `0x21`（Renoir） |
+| 单位 | 毫瓦，与 `SetStapm` 一致 |
+| 来源 | RyzenAdj `lib/api.c` 的 `set_apu_slow_limit()` |
+| UI | 电源页「APU slow」滑块，范围 5 ~ 150W，默认 70W |
+
+实测 `MP1 0x23 arg=0x7530`（30W）返回 `OK`，写入-读回一致。
+
+**为什么单独一个方法**：`SetRyzenPower()` 只在 ACPI `PPT_APUA0` 不可用时才会被调用，而 GZ302EA 的 ACPI 路径可用，所以 SPL/sPPT 走 ACPI、根本不会进那个方法。APU 写入因此拆成独立的 `SetApuPower()`，放在 `SetPower()` 末尾，两条路径都会执行。
+
+滑块值为 0 时不发送，保持 BIOS 默认的 70W 不受影响。
+
 ### GPU 降压（Curve Optimizer）
 
 原项目的 GPU CO 实现有两个错误，本分支已修正：
@@ -89,6 +108,8 @@ GZ302EA 在原代码里同时命中 `IsCPULight()`（90W）和 `IsZ1325()`（93W
 |---|---|---|
 | -20 | `0x100014` | `0xFFEC` |
 | -26 | `0x10001A` | `0xFFE6` |
+
+实测写入 `0xFFEC` 返回 `OK`，读回 `0xFFFFFFEC`（-20），闭环成立。
 
 ### ⚠️ 已知风险
 
@@ -116,30 +137,36 @@ CO=-25 第 1 拍  CLK=637    切换瞬间崩溃（此时电压仍是 CO=0 的 0.
 
 CO +10 到 +19 电压全部在 0.8501 ~ 0.8512 V，差值小于 1 mV。只有负向偏移生效。
 
-**5. CPU CO 与温度墙走 MP1，地址未经本机验证**
+**5. 硬件熔丝上限**
 
-```
-仓库 StrixHalo MP1:  0x03B10928 / 0x03B10978 / 0x03B10998
-实测可用 MP1:        0x3B10530  / 0x3B10564  / 0x3B109C4
-```
+SMU 的 PBO 熔丝读数（PSMU `0x11` ~ `0x16`）：
 
-PSMU 地址两边一致（`0x3B10A20/80/A88`），GPU 降压不受影响。MP1 两组地址可能都有效，也可能只有一组对。用界面上的 SMU 探测面板验证。
-
-### SMU 探测面板（临时）
-
-高级设置页顶部有个临时调试面板，用于手动验证 SMU 命令：
-
-| 控件 | 说明 |
+| 项 | 熔丝值 |
 |---|---|
-| `cmd 0x` | 命令号，十六进制，不带 `0x` 前缀 |
-| `arg 0x` | arg0，十六进制 |
-| `MP1` 勾选 | 勾选用 MP1，不勾选用 PSMU |
-| `Send` | 发送，结果显示在下方并写入日志 |
-| `Read GPU CO` | 用 `0x20` 读回当前 GPU CO |
+| SPL / fPPT | 160 W |
+| sPPT | 140 W |
+| APU slow | 40 W |
+| TDC VDD | 224 A |
+| TDC SoC | 55 A |
 
-用法：填 `4C` + `0` + 勾 MP1 + Send，看返回 `OK` 还是 `FAILED`。可以据此判断哪组 MP1 地址有效。
+本分支设的 150W 在熔丝范围内。但 PM table 里 TDC VDD 的实际写入上限是 **160 A**，比熔丝报的 224 A 更严。
 
-确认后这个面板应当删除。
+**6. OC 模式在 BIOS 层锁定**
+
+`0x82` 的 caps 恒为 `0xC6`（bit4 / bit17 为 0），`EnableOcMode`（PSMU `0x17` / MP1 `0x57`）返回 `CmdRejectedPrereq`。以下命令因此不可用：
+
+- GPU 频率上限（PSMU `0xCA`）
+- 固定 GPU 频率（PSMU `0x89`）
+- 全核超频频率（PSMU `0x19` / MP1 `0x59`）
+
+**7. 通道语义容易混淆**
+
+同一命令号在两个通道含义完全不同，写错会写坏参数：
+
+| 命令号 | PSMU | MP1 |
+|---|---|---|
+| `0x33` | sPPT（mW） | APU 壳温（°C） |
+| `0x34` | APU slow（mW） | dGPU 壳温（°C） |
 
 ---
 
@@ -147,24 +174,33 @@ PSMU 地址两边一致（`0x3B10A20/80/A88`），GPU 降压不受影响。MP1 �
 
 ### 下载
 
-从 [Releases](https://github.com/NineBomb/G-Helper-AI_MAX_Plus_395/releases) 下载 `GHelper.exe`，直接运行即可。
+从 [Releases](https://github.com/NineBomb/G-Helper-AI_MAX_Plus_395/releases) 下载，两个包任选：
+
+| 包 | 大小 | 说明 |
+|---|---|---|
+| `GHelper-portable.zip` | ~2 MB | 需要 .NET 10 Desktop Runtime |
+| `GHelper-standalone.zip` | ~46 MB | 自带运行时，无需安装 |
+
+直接运行 `GHelper.exe`，或用包内的 `GHelper (admin).lnk` 以管理员启动。
 
 ### 前置条件
 
 | 条件 | 说明 |
 |---|---|
-| .NET 8 Desktop Runtime | 运行必需 |
-| PawnIO | 硬件控制必需（[下载地址](https://pawnio.eu)） |
+| .NET 10 Desktop Runtime | portable 包需要，standalone 包自带 |
+| PawnIO 2.2.0+ | 硬件控制必需（[下载地址](https://pawnio.eu)） |
 | 关闭 Secure Boot | PawnIO 驱动加载必需 |
 | 关闭 HVCI（内存完整性） | PawnIO 驱动加载必需 |
+| 管理员权限 | SMU 访问必需 |
 
-### GPU 降压使用
+### 使用
 
 1. 安装并启动 PawnIO
 2. 以管理员权限运行 G-Helper
-3. 高级设置页 → iGPU 滑块
+3. 电源页调节 PPT / APU slow
+4. 高级设置页调节 CPU CO / iGPU CO / 温度墙
 
-改之前先看上面的「已知风险」。
+改 GPU CO 之前先看上面的「已知风险」。
 
 ---
 
