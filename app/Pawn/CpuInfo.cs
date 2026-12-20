@@ -35,7 +35,7 @@ namespace PawnIO
         public const int MinIGPUUV   = -30;
         public const int MaxIGPUUV   = 0;
         public const int MinTemp     = 75;
-        public const int DefaultTemp = 99;
+        public const int DefaultTemp = 100;
 
         public static bool IsSupportedUV()
             => Name.Contains("RYZEN AI MAX") ||

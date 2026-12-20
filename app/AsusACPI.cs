@@ -203,7 +203,7 @@ public class AsusACPI
 
     public const int MinCPUTemp = 75;
     // GZ302EA custom build: ACPI temperature ceiling raised from 97 to 99.
-    public static int MaxCPUTemp = 99;
+    public static int MaxCPUTemp = 100;
 
     public const int PCoreMin = 4;
     public const int ECoreMin = 0;

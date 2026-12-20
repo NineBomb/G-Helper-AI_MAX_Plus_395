@@ -48,11 +48,16 @@ jobs:
     - name: Publish ${{ matrix.variant }}
       shell: pwsh
       run: |
+        # Use the explicit --self-contained / --no-self-contained switch rather
+        # than -p:SelfContained=... — the property form conflicts with
+        # --runtime and fails with NETSDK1151.
+        $scFlag = if ("${{ matrix.selfContained }}" -eq "true") { "--self-contained" } else { "--no-self-contained" }
+        Write-Output "self-contained flag: $scFlag"
         dotnet publish app/GHelper.sln `
           --configuration Release `
           --runtime win-x64 `
+          $scFlag `
           -p:PublishSingleFile=true `
-          -p:SelfContained=${{ matrix.selfContained }} `
           -p:IncludeNativeLibrariesForSelfExtract=true `
           -p:EnableCompressionInSingleFile=true `
           -p:DebugType=embedded
