@@ -500,144 +500,6 @@ namespace GHelper
             labelUViGPU.Text = trackUViGPU.Value.ToString();
 
             labelTemp.Text = (trackTemp.Value < CpuInfo.DefaultTemp) ? TempHelper.FormatTemp(trackTemp.Value) : "Default";
-
-            BuildSmuProbe();
-        }
-
-        // ---- TEMPORARY SMU probe (remove once MP1 addressing is settled) ----
-        // A separate window rather than a docked panel: panelPawnIO is AutoSize
-        // and a row of controls inside it got clipped off-screen.
-        private bool _probeBuilt;
-        private Form? _probeForm;
-        private TextBox? _probeCmd;
-        private TextBox? _probeArg;
-        private CheckBox? _probeMp1;
-        private TextBox? _probeOut;
-
-        private void BuildSmuProbe()
-        {
-            if (_probeBuilt || !panelPawnIO.Visible) return;
-            _probeBuilt = true;
-
-            var form = new Form
-            {
-                Text = "SMU Probe (temporary)",
-                Size = new Size(560, 400),
-                StartPosition = FormStartPosition.CenterScreen,
-                FormBorderStyle = FormBorderStyle.Sizable,
-                MinimizeBox = false,
-                TopMost = true
-            };
-
-            var layout = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 4,
-                Padding = new Padding(10)
-            };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 30));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-
-            layout.Controls.Add(new Label { Text = "cmd (hex)", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
-            _probeCmd = new TextBox { Text = "4C", Dock = DockStyle.Fill };
-            layout.Controls.Add(_probeCmd, 1, 0);
-
-            layout.Controls.Add(new Label { Text = "arg (hex)", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 1);
-            _probeArg = new TextBox { Text = "0", Dock = DockStyle.Fill };
-            layout.Controls.Add(_probeArg, 1, 1);
-
-            var btns = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
-            _probeMp1 = new CheckBox { Text = "MP1 (unchecked = PSMU)", Checked = true, AutoSize = true };
-            btns.Controls.Add(_probeMp1);
-            var send = new Button { Text = "Send", AutoSize = true };
-            send.Click += (s, e) => SendProbe();
-            btns.Controls.Add(send);
-            var readGpu = new Button { Text = "Read GPU CO", AutoSize = true };
-            readGpu.Click += (s, e) => _probeOut!.Text = ModeControl.ReadGpuCo();
-            btns.Controls.Add(readGpu);
-            var readLim = new Button { Text = "Read limits", AutoSize = true };
-            readLim.Click += (s, e) => _probeOut!.Text = modeControl.ReadRyzenLimits();
-            btns.Controls.Add(readLim);
-            layout.Controls.Add(btns, 0, 2);
-            layout.SetColumnSpan(btns, 2);
-
-            _probeOut = new TextBox
-            {
-                Dock = DockStyle.Fill,
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                Font = new Font("Consolas", 9F),
-                BackColor = SystemColors.Window,
-                Text = "Tick the box for MP1, untick for PSMU." + Environment.NewLine +
-                       Environment.NewLine +
-                       "Verified on GZ302EA:" + Environment.NewLine +
-                       "  PSMU  1F  FFEC    GPU CO -20   -> OK" + Environment.NewLine +
-                       "  PSMU  20  0       GPU CO read  -> OK" + Environment.NewLine +
-                       "  MP1   23  7530    APU slow 30W -> OK" + Environment.NewLine +
-                       Environment.NewLine +
-                       "To try:" + Environment.NewLine +
-                       "  MP1   4C  FFD4    CPU CO -44" + Environment.NewLine +
-                       "  MP1   14  1D4C0   SPL 120W" + Environment.NewLine +
-                       "  MP1   19  64      Tctl 100" + Environment.NewLine +
-                       "  PSMU  AF  0       CPU CO raw (per-core, arg0=core mask)"
-            };
-            layout.Controls.Add(_probeOut, 0, 3);
-            layout.SetColumnSpan(_probeOut, 2);
-
-            form.Controls.Add(layout);
-            form.FormClosing += (s, e) => { e.Cancel = true; form.Hide(); };
-            _probeForm = form;
-
-            // Mirrors panelAdvancedReadLimits: the button sits inside a padded
-            // wrapper rather than directly in panelPawnIO. Added straight to
-            // panelPawnIO it had no inset and rendered at the wrong size.
-            var opener = new RButton
-            {
-                Text = "SMU Probe (temporary)",
-                Dock = DockStyle.Top,
-                Activated = false,
-                Secondary = true,
-                BorderColor = Color.Transparent,
-                BorderRadius = 2,
-                BackColor = SystemColors.ControlLight,
-                FlatStyle = FlatStyle.Flat,
-                UseVisualStyleBackColor = false,
-                Margin = new Padding(4, 2, 15, 15),
-                Size = new Size(490, 50)
-            };
-            opener.Click += (s, e) => { _probeForm!.Show(); _probeForm.BringToFront(); };
-
-            var wrapper = new Panel
-            {
-                AutoSize = true,
-                Dock = DockStyle.Top,
-                Padding = new Padding(15),
-                Name = "panelSmuProbe"
-            };
-            wrapper.Controls.Add(opener);
-
-            panelPawnIO.Controls.Add(wrapper);
-            panelPawnIO.Controls.SetChildIndex(wrapper, 0);
-        }
-
-        private void SendProbe()
-        {
-            try
-            {
-                uint cmd = Convert.ToUInt32(_probeCmd!.Text.Trim().Replace("0x", ""), 16);
-                uint arg = Convert.ToUInt32(_probeArg!.Text.Trim().Replace("0x", ""), 16);
-                _probeOut!.Text = ModeControl.SendRawSmu(cmd, arg, _probeMp1!.Checked);
-            }
-            catch (Exception ex)
-            {
-                _probeOut!.Text = "bad input: " + ex.Message;
-            }
         }
 
         private void AdvancedScroll()
@@ -1270,8 +1132,89 @@ namespace GHelper
             trackGPUtoCPU.AccessibleName = labelLeftGPUtoCPU.Text;
             trackCPUTemp.AccessibleName = labelLeftCPUTemp.Text;
 
+            BuildApuPanel();
+
             SavePower();
 
+        }
+
+        // APU slow PPT slider. Built in code to avoid hand-editing the designer
+        // file; layout mirrors panelFast.
+        private RTrackBar? _trackApu;
+        private Label? _labelApu;
+        private bool _apuBuilt;
+
+        private void BuildApuPanel()
+        {
+            if (_apuBuilt) return;
+            _apuBuilt = true;
+
+            var panel = new Panel
+            {
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Dock = DockStyle.Top,
+                Margin = new Padding(4),
+                MaximumSize = new Size(0, 124),
+                Name = "panelApu",
+                Size = new Size(520, 124),
+                TabIndex = 7
+            };
+
+            _labelApu = new Label
+            {
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                Location = new Point(396, 8),
+                Margin = new Padding(4, 0, 4, 0),
+                Size = new Size(114, 32),
+                TabIndex = 13,
+                Text = "APU PPT",
+                TextAlign = ContentAlignment.TopRight
+            };
+
+            var labelLeft = new Label
+            {
+                AutoSize = true,
+                Location = new Point(10, 8),
+                Margin = new Padding(4, 0, 4, 0),
+                Size = new Size(65, 32),
+                TabIndex = 12,
+                Text = "APU slow"
+            };
+
+            _trackApu = new RTrackBar
+            {
+                Location = new Point(6, 48),
+                Margin = new Padding(4, 2, 4, 2),
+                Maximum = AsusACPI.MaxTotal,
+                Minimum = AsusACPI.MinTotal,
+                Size = new Size(508, 90),
+                TabIndex = 11,
+                TickFrequency = 5,
+                TickStyle = TickStyle.TopLeft
+            };
+            _trackApu.AccessibleName = labelLeft.Text;
+            _trackApu.Scroll += TrackApu_Scroll;
+            _trackApu.MouseUp += TrackPower_MouseUp;
+            _trackApu.KeyUp += TrackPower_KeyUp;
+
+            int saved = Math.Clamp(AppConfig.GetMode("limit_apu", 70), AsusACPI.MinTotal, AsusACPI.MaxTotal);
+            _trackApu.Value = saved;
+            _labelApu.Text = saved + "W";
+
+            panel.Controls.Add(_labelApu);
+            panel.Controls.Add(labelLeft);
+            panel.Controls.Add(_trackApu);
+
+            panelPower.Controls.Add(panel);
+            panelPower.Controls.SetChildIndex(panel, panelPower.Controls.IndexOf(panelFast));
+        }
+
+        private void TrackApu_Scroll(object? sender, EventArgs e)
+        {
+            if (_trackApu == null || _labelApu == null) return;
+            _labelApu.Text = _trackApu.Value.ToString() + "W";
+            AppConfig.SetMode("limit_apu", _trackApu.Value);
         }
 
         private void SavePower()

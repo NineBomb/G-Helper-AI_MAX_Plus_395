@@ -11,6 +11,7 @@
             { "limit_slow", "int" },
             { "limit_fast", "int" },
             { "limit_cpu", "int" },
+            { "limit_apu", "int" },
             { "limit_crossload", "int" },
             { "limit_gpucpu", "int" },
             { "limit_cputemp", "int" },

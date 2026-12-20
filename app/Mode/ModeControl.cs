@@ -41,34 +41,6 @@ namespace GHelper.Mode
             }
         }
 
-        // Debug: send a raw SMU command. useMp1=true uses MP1, false uses PSMU.
-        public static string SendRawSmu(uint cmd, uint arg, bool useMp1)
-        {
-            var smu = GetSmu();
-            if (smu == null) return "SMU not available";
-            try
-            {
-                SmuStatus st = smu.SendRaw(cmd, arg, useMp1, out uint[] rsp);
-                string args = string.Join(" ", rsp.Select(x => $"0x{x:X8}"));
-                string msg = $"{(useMp1 ? "MP1" : "PSMU")} cmd=0x{cmd:X2} arg=0x{arg:X8} -> {st} | {args}";
-                Logger.WriteLine(msg);
-                return msg;
-            }
-            catch (Exception ex)
-            {
-                string msg = $"SendRaw failed: {ex.Message}";
-                Logger.WriteLine(msg);
-                return msg;
-            }
-        }
-
-        // Debug: read back the current GPU Curve Optimizer margin.
-        public static string ReadGpuCo()
-        {
-            var smu = GetSmu();
-            if (smu == null) return "SMU not available";
-            return smu.GetGpuCo(out int m) ? $"GPU CO = {m}" : "read failed";
-        }
 
         public static bool IsPawnAvailable()  => GetSmu() != null;
         public static bool IsPawnInstalled()   => RyzenSmuService.IsPawnInstalled();
@@ -366,6 +338,7 @@ namespace GHelper.Mode
             int limit_total = AppConfig.GetMode("limit_total");
             int limit_slow = AppConfig.GetMode("limit_slow", limit_total);
             int limit_fast = AppConfig.GetMode("limit_fast", limit_slow);
+            int limit_apu = AppConfig.GetMode("limit_apu");
 
             if (limit_total > AsusACPI.MaxTotal) return;
             if (limit_total < AsusACPI.MinTotal) return;
@@ -373,6 +346,12 @@ namespace GHelper.Mode
             smu.SetAllLimits(limit_total, limit_fast, limit_slow,
                 out SmuStatus stapm, out SmuStatus fast, out SmuStatus slow);
             if (init) Logger.WriteLine($"STAPM: {limit_total}W {stapm} | SLOW: {limit_slow}W {slow} | FAST: {limit_fast}W {fast}");
+
+            if (limit_apu > 0)
+            {
+                SmuStatus apu = smu.SetApuSlow(limit_apu);
+                if (init) Logger.WriteLine($"APU: {limit_apu}W {apu}");
+            }
         }
 
         public void SetPower(bool launchAsAdmin = false)
@@ -628,10 +607,10 @@ namespace GHelper.Mode
                 if (lim.ApuSlow.HasValue) line += $" | APU {lim.ApuSlow.Value:F1}W";
                 line += $", Temp: {lim.TctlTemp:F0}°C";
 
-                // Curve Optimizer readback. CPU side is raw: 0xAF is a per-core
-                // read and its value is not a step count.
+                // GPU Curve Optimizer readback. There is no CPU counterpart:
+                // PSMU 0xAF is a per-core read and returns a constant 525 on
+                // this part regardless of the margin applied.
                 if (smu.GetGpuCo(out int gpuCo)) line += $" | GPU CO {gpuCo}";
-                if (smu.GetCpuCoRaw(out uint cpuRaw)) line += $" | CPU 0xAF raw {cpuRaw}";
 
                 Logger.WriteLine("Ryzen Limits: " + line);
                 return line;

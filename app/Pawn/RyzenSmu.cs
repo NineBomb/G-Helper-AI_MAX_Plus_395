@@ -207,29 +207,18 @@ namespace PawnIO
             };
         }
 
-        // Read back the current GPU Curve Optimizer margin.
-        // Goes through SendRaw so the arg registers are read inside the mutex
-        // that MailboxRaw holds, rather than re-reading them after it releases.
+        // Read back the current GPU Curve Optimizer margin (PSMU 0x20).
+        // MailboxRaw is used directly so the arg registers are read while it
+        // still holds the mutex.
         public bool GetGpuCo(out int margin)
         {
             margin = 0;
-            if (SendRaw(0x20, 0, false, out uint[] response) != SmuStatus.OK) return false;
+            GetPsmuAddrs(out uint cmdAddr, out uint rspAddr, out uint argAddr);
+            if (cmdAddr == 0) return false;
+            if (MailboxRaw(cmdAddr, rspAddr, argAddr, 0x20, new uint[] { 0 }, out uint[] response) != SmuStatus.OK)
+                return false;
             uint v = response[0];
             margin = v > 0x7FFFFFFF ? (int)(v - 0x100000000) : (int)v;
-            return true;
-        }
-
-        // CPU Curve Optimizer readback. PSMU 0xAF is GetDldoPsmMargin, but it
-        // is a per-core read: ZenStates-Core passes a core mask in arg0 and
-        // only reads single cores through it. There is no all-core read.
-        // Returned raw — 0xAF with arg0=0 yields 525 on this part, which is
-        // not a CO step count and has no known conversion. Reported as-is
-        // rather than decoded into a number that would be wrong.
-        public bool GetCpuCoRaw(out uint raw)
-        {
-            raw = 0;
-            if (SendRaw(0xAF, 0, false, out uint[] r) != SmuStatus.OK) return false;
-            raw = r[0];
             return true;
         }
 
@@ -245,22 +234,6 @@ namespace PawnIO
                 or CpuFamily.StrixHalo                   => SendMp1(0x23, mw),
                 _                                        => SmuStatus.Failed,
             };
-        }
-
-        // Debug helper: send an arbitrary command on a chosen mailbox.
-        // useMp1=true selects MP1, false selects PSMU. Response args returned raw.
-        public SmuStatus SendRaw(uint cmd, uint arg, bool useMp1, out uint[] response)
-        {
-            response = new uint[6];
-            if (useMp1)
-            {
-                GetMp1Addrs(out uint c, out uint r, out uint a);
-                if (c == 0) return SmuStatus.Failed;
-                return MailboxRaw(c, r, a, cmd, new[] { arg }, out response);
-            }
-            GetPsmuAddrs(out uint c2, out uint r2, out uint a2);
-            if (c2 == 0) return SmuStatus.Failed;
-            return MailboxRaw(c2, r2, a2, cmd, new[] { arg }, out response);
         }
 
         public SmuStatus SetThm(int celsius)
