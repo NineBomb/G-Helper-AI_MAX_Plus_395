@@ -11,6 +11,8 @@ using System;
 using System.Globalization;
 using System.Linq;
 using ZenStates.Core;
+using ZenStates.Core.Hardware.Smu;
+using ZenStates.Core.PawnIo;
 
 namespace PhoenixCli
 {
@@ -118,7 +120,7 @@ namespace PhoenixCli
             DumpMailbox("MP1 ", _cpu.smu.Mp1Smu);
 
             Console.WriteLine();
-            Console.WriteLine("PawnIO    : " + (PawnIo.PawnIo.IsInstalled ? "installed" : "missing"));
+            Console.WriteLine("PawnIO    : " + (ZenStates.Core.PawnIo.PawnIo.IsInstalled ? "installed" : "missing"));
             if (_cpu.InitErrors != null && _cpu.InitErrors.Count > 0)
             {
                 Console.WriteLine();
@@ -129,14 +131,11 @@ namespace PhoenixCli
             return 0;
         }
 
-        private static void DumpMailbox(string label, object mailbox)
+        private static void DumpMailbox(string label, Mailbox mailbox)
         {
             if (mailbox == null) { Console.WriteLine("  {0}  (not available)", label); return; }
-            var t = mailbox.GetType();
-            var msg = t.GetProperty("SMU_ADDR_MSG")?.GetValue(mailbox);
-            var rsp = t.GetProperty("SMU_ADDR_RSP")?.GetValue(mailbox);
-            var arg = t.GetProperty("SMU_ADDR_ARG")?.GetValue(mailbox);
-            Console.WriteLine("  {0}  MSG=0x{1:X8} RSP=0x{2:X8} ARG=0x{3:X8}", label, msg, rsp, arg);
+            Console.WriteLine("  {0}  MSG=0x{1:X8} RSP=0x{2:X8} ARG=0x{3:X8}",
+                label, mailbox.SMU_ADDR_MSG, mailbox.SMU_ADDR_RSP, mailbox.SMU_ADDR_ARG);
         }
 
         // ------------------------------------------------------------ GPU CO
